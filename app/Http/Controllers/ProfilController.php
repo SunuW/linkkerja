@@ -38,17 +38,24 @@ class ProfilController extends Controller
     }
  
     public function updatePencariKerja(Request $request)
-    {
-        $data = $request->validate([
-            'alamat' => ['nullable', 'string', 'max:255'],
-            'no_telepon' => ['nullable', 'string', 'max:20'],
-            'ringkasan' => ['nullable', 'string'],
-        ]);
- 
-        Auth::user()->profilPencariKerja->update($data);
- 
-        return back()->with('sukses', 'Profil berhasil diperbarui.');
+{
+    $data = $request->validate([
+        'name' => ['sometimes', 'required', 'string', 'max:100'],
+        'alamat' => ['nullable', 'string', 'max:255'],
+        'no_telepon' => ['nullable', 'string', 'max:20'],
+        'ringkasan' => ['nullable', 'string'],
+    ]);
+
+    if (isset($data['name'])) {
+        Auth::user()->update(['name' => $data['name']]);
     }
+
+    Auth::user()->profilPencariKerja->update(
+        collect($data)->except('name')->all()
+    );
+
+    return back()->with('sukses', 'Profil berhasil diperbarui.');
+}
  
     public function tambahRiwayat(Request $request)
     {
