@@ -1,19 +1,19 @@
 <?php
- 
+
 namespace App\Http\Controllers;
- 
+
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
- 
+
 class ProfilController extends Controller
 {
     // ---------- Sisi Perekrut ----------
- 
+
     public function perusahaan()
     {
         return view('perekrut.profil', ['perusahaan' => Auth::user()->perusahaan]);
     }
- 
+
     public function updatePerusahaan(Request $request)
     {
         $data = $request->validate([
@@ -22,41 +22,41 @@ class ProfilController extends Controller
             'lokasi' => ['nullable', 'string', 'max:150'],
             'deskripsi' => ['nullable', 'string'],
         ]);
- 
+
         Auth::user()->perusahaan->update($data);
- 
+
         return back()->with('sukses', 'Profil perusahaan diperbarui.');
     }
- 
+
     // ---------- Sisi Pencari Kerja (KF-01, KF-02, UC-02) ----------
- 
+
     public function pencariKerja()
     {
         $profil = Auth::user()->profilPencariKerja()->with(['riwayatPendidikan', 'pengalamanKerja', 'dokumen'])->first();
- 
+
         return view('pencari.profil', compact('profil'));
     }
- 
-    public function updatePencariKerja(Request $request)
-{
-    $data = $request->validate([
-        'name' => ['sometimes', 'required', 'string', 'max:100'],
-        'alamat' => ['nullable', 'string', 'max:255'],
-        'no_telepon' => ['nullable', 'string', 'max:20'],
-        'ringkasan' => ['nullable', 'string'],
-    ]);
 
-    if (isset($data['name'])) {
-        Auth::user()->update(['name' => $data['name']]);
+    public function updatePencariKerja(Request $request)
+    {
+        $data = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:100'],
+            'alamat' => ['nullable', 'string', 'max:255'],
+            'no_telepon' => ['nullable', 'string', 'max:20'],
+            'ringkasan' => ['nullable', 'string'],
+        ]);
+
+        if (isset($data['name'])) {
+            Auth::user()->update(['name' => $data['name']]);
+        }
+
+        Auth::user()->profilPencariKerja->update(
+            collect($data)->except('name')->all()
+        );
+
+        return back()->with('sukses', 'Profil berhasil diperbarui.');
     }
 
-    Auth::user()->profilPencariKerja->update(
-        collect($data)->except('name')->all()
-    );
-
-    return back()->with('sukses', 'Profil berhasil diperbarui.');
-}
- 
     public function tambahRiwayat(Request $request)
     {
         $data = $request->validate([
@@ -66,20 +66,20 @@ class ProfilController extends Controller
             'tahun_mulai' => ['required', 'digits:4'],
             'tahun_selesai' => ['nullable', 'digits:4'],
         ]);
- 
+
         Auth::user()->profilPencariKerja->riwayatPendidikan()->create($data);
- 
+
         return back()->with('sukses', 'Riwayat pendidikan ditambahkan.');
     }
- 
+
     public function hapusRiwayat(\App\Models\RiwayatPendidikan $riwayat)
     {
         abort_unless($riwayat->id_profil === Auth::user()->profilPencariKerja->id_profil, 403);
         $riwayat->delete();
- 
+
         return back()->with('sukses', 'Riwayat pendidikan dihapus.');
     }
- 
+
     public function unggahDokumen(Request $request)
     {
         $request->validate([
@@ -89,15 +89,17 @@ class ProfilController extends Controller
             'dokumen.mimes' => 'Unggah file dalam bentuk PDF atau JPG.',
             'dokumen.extensions' => 'Unggah file dalam bentuk PDF atau JPG.',
         ]);
- 
-        $path = $request->file('dokumen')->store('dokumen-profil', 'local');
- 
+
+        $file = $request->file('dokumen');
+
         Auth::user()->profilPencariKerja->dokumen()->create([
             'jenis' => $request->jenis,
-            'nama_file' => mb_substr($request->file('dokumen')->getClientOriginalName(), 0, 200),
-            'path_file' => $path,
+            'nama_file' => mb_substr($file->getClientOriginalName(), 0, 200),
+            'path_file' => 'dokumen-profil/' . $file->hashName(),
+            'mime_type' => $file->getMimeType() ?: 'application/pdf',
+            'isi_file' => base64_encode(file_get_contents($file->getRealPath())),
         ]);
- 
+
         return back()->with('sukses', 'Dokumen berhasil diunggah.');
     }
 }

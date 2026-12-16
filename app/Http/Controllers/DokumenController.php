@@ -6,21 +6,33 @@ use App\Models\Dokumen;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
-// Dokumen disimpan di disk privat (storage/app/private), bukan di folder publik,
-// sehingga hanya bisa dibuka lewat controller ini setelah lolos pemeriksaan Policy.
 class DokumenController extends Controller
 {
     public function unduh(Dokumen $dokumen)
     {
         Gate::authorize('view', $dokumen);
 
-        abort_unless(Storage::disk('local')->exists($dokumen->path_file), 404);
+        $ekstensi = pathinfo($dokumen->nama_file ?: $dokumen->path_file, PATHINFO_EXTENSION) ?: 'pdf';
+        $namaUnduh = 'dokumen-' . $dokumen->id_dokumen . '.' . $ekstensi;
 
-        $ekstensi = pathinfo($dokumen->path_file, PATHINFO_EXTENSION);
+        if (! empty($dokumen->isi_file)) {
+            $konten = base64_decode($dokumen->isi_file, true);
+            abort_if($konten === false, 404);
+
+            $mime = $dokumen->mime_type ?: ($ekstensi === 'pdf' ? 'application/pdf' : 'image/jpeg');
+
+            return response($konten, 200, [
+                'Content-Type' => $mime,
+                'Content-Disposition' => 'inline; filename="' . $namaUnduh . '"',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        }
+
+        abort_unless(Storage::disk('local')->exists($dokumen->path_file), 404);
 
         return Storage::disk('local')->response(
             $dokumen->path_file,
-            'dokumen-' . $dokumen->id_dokumen . '.' . $ekstensi,
+            $namaUnduh,
             ['X-Content-Type-Options' => 'nosniff']
         );
     }
